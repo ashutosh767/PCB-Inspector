@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PCB Inspector showcase</title>
+<meta name="description" content="PCB Inspector checks circuit boards for soldering defects from USB microscope photos. Check a board live, edit the datasets, and see how well the model does.">
+<meta name="theme-color" content="#f6a9bd">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f6a9bd'/%3E%3Cpath d='M10 25V8h9l4 4v3l-4 4h-9' fill='none' stroke='%23151315' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#tools">Skip the 3D intro</a>
+<nav id="nav" aria-label="Sections">
+  <a href="#top" class="home">PCB Inspector</a>
+  <span><a href="inspect.html">Inspect</a><a href="datasets.html">Datasets</a><a href="#defects">Defects</a><a href="#results">Results</a><a href="#run">Run it</a></span>
+</nav>
+
+<main>
+<header id="top" class="stage" data-nav="light">
+  <div class="pin">
+    <h1 class="title"><span class="sr">PCB Inspector</span><svg id="t1" aria-hidden="true"></svg><svg id="t2" aria-hidden="true"></svg></h1>
+    <canvas id="board" role="img" aria-label="A 3D black flight controller board with a microcontroller, cream connectors and small parts. Drag to turn it."></canvas>
+    <div class="intro">
+      <p>Put a circuit board under a USB microscope and take four to six photos. PCB Inspector gives each one a PASS or FAIL, and draws a named box around every defect it finds.</p>
+      <p class="cta"><a href="inspect.html">Inspect a board</a><a href="datasets.html">Edit the datasets</a></p>
+      <p class="hint">Drag the board to turn it. Scroll to take it apart.</p>
+    </div>
+    <section class="cap cap-a" aria-label="What it looks at">
+      <h2>It looks at the joints, and at the parts</h2>
+      <p>Solder that touches the wrong pin. Pads with too little. Parts that moved, or never arrived.</p>
+    </section>
+    <div id="tags" aria-hidden="true"></div>
+    <div id="marks" aria-hidden="true"></div>
+    <section class="cap cap-b" aria-label="An example check">
+      <svg id="t3" role="img" aria-label="FAIL"></svg>
+      <ol id="tally"></ol>
+      <p class="small">A staged example on the 3D board, with one of each defect the model has learned.</p>
+    </section>
+    <div id="iris" aria-hidden="true"></div>
+  </div>
+</header>
+
+<section id="tools" class="band black" data-nav="dark">
+  <div class="head"><h2>Now check a real one</h2><p id="tnote">Plug in the USB microscope. Each photo is checked by the trained model as soon as you take it.</p></div>
+  <div class="doors">
+    <a class="door go" href="inspect.html"><b>Inspect a board</b><span>Live microscope, one-key photos, defects boxed in under a second.</span></a>
+    <a class="door" href="datasets.html"><b>Edit the datasets</b><span id="dnote">Fix boxes, add photos, move them between batches, restore deleted ones.</span></a>
+  </div>
+</section>
+
+<section id="defects" class="band copper" data-nav="light">
+  <div class="head">
+    <h2>Ten ways a joint goes wrong</h2>
+    <p>Pick a defect and watch a good joint turn into a bad one. Drag to look around it.</p>
+  </div>
+  <div class="lab">
+    <div class="bench">
+      <canvas id="joint" role="img" aria-label="3D close-up of the chosen solder defect"></canvas>
+      <div class="flip" role="group" aria-label="Show">
+        <button type="button" id="good" aria-pressed="false">Good</button><button type="button" id="bad" aria-pressed="true">Defect</button>
+      </div>
+      <div class="about" aria-live="polite"><p id="what"></p><p id="stat"></p></div>
+    </div>
+    <div class="menu">
+      <h3>The model has learned these</h3><div id="known" class="names"></div>
+      <h3>Named, but not learned yet</h3><div id="unknown" class="names"></div>
+    </div>
+  </div>
+</section>
+
+<section id="results" class="band pink" data-nav="light">
+  <div class="head">
+    <h2 id="rhead"></h2>
+    <p id="rsub"></p>
+  </div>
+  <div class="charts">
+    <div>
+      <div class="flip" id="metric" role="group" aria-label="Score to show"><button type="button" data-k="recall" aria-pressed="true">Found</button><button type="button" data-k="precision" aria-pressed="false">Correct</button><button type="button" data-k="map50" aria-pressed="false">mAP50</button></div>
+      <p id="mexp"></p>
+      <div id="bars"></div>
+      <p id="appnote"></p>
+    </div>
+    <div>
+      <h3>Most of the learning came in the first 40 rounds</h3>
+      <p>mAP50 on 139 validation photos after each of the 60 rounds.</p>
+      <svg id="curve" tabindex="0" role="img"></svg>
+      <p id="cread" aria-live="off"></p>
+    </div>
+  </div>
+  <dl id="facts"></dl>
+</section>
+
+<section id="data" class="band black" data-nav="dark">
+  <div class="head">
+    <h2 id="dhead"></h2>
+    <p id="dsub"></p>
+  </div>
+  <div id="panels"></div>
+  <p class="mt"><a class="btn" href="datasets.html">Open the datasets</a></p>
+  <h3 class="mt">What the boxes mark</h3>
+  <div id="kinds"></div>
+  <div class="teach">
+    <h3>It learns from being corrected</h3>
+    <ol>
+      <li><b>Mark it.</b> Tick a box if the model is right, cross it out if not, rename it, or draw one it missed.</li>
+      <li><b>Save it.</b> The photo and your boxes go to <code>datasets/CHECKED</code>. A crossed-out box teaches the model that the spot is fine.</li>
+      <li><b>Train again.</b> The Model page counts every change the model hasn’t learned yet. A full training sets the count back to zero.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="run" class="band pink end" data-nav="light">
+  <div class="head"><h2>Run it</h2><p>After the one-time setup in START_HERE.md, double-click <b>Start PCB Inspector website.command</b>, or use Terminal.</p></div>
+  <div class="cmds" id="cmds"></div>
+  <svg id="t4" role="img" aria-label="PASS"></svg>
+</section>
+</main>
+<noscript><p class="nojs">This page needs JavaScript for its 3D scenes and numbers.</p></noscript>
+<script src="data.js"></script>
+<script src="board.js"></script>
+<script src="joint.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

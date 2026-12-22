@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Datasets · PCB Inspector</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f6a9bd'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23151315'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f0702c'/%3E%3C/svg%3E"><link rel="stylesheet" href="tool.css"></head>
+<body>
+<nav id="nav" aria-label="Pages"><a href="index.html">PCB Inspector</a><span><a href="inspect.html">Inspect</a><a class="on" href="datasets.html" aria-current="page">Datasets</a><a class="home2" href="index.html#results">Results</a></span></nav>
+<main class="sets">
+  <div class="top"><div><h1 id="title">Datasets</h1><p id="pending"></p></div><button class="btn" id="newbatch" type="button">New batch</button></div>
+  <div id="tabs" role="group" aria-label="Batches"></div>
+  <div id="batch">
+    <div class="bar"><div class="row"><h2 id="name"></h2><select id="filter" aria-label="Show"></select></div>
+      <div class="row"><button class="btn solid" id="add" type="button">Add photos</button><button class="btn" id="rename" type="button">Rename</button><button class="btn" id="removebatch" type="button">Delete batch</button><input type="file" id="file" accept="image/*" multiple hidden></div></div>
+    <p id="empty" class="dim" hidden></p><div id="grid"></div>
+    <div id="picked" class="row" hidden><b id="count"></b><div class="row"><button class="btn" id="pickall" type="button">Select all shown</button><button class="btn" id="move" type="button">Move to another batch</button><button class="btn" id="del" type="button">Delete</button><button class="btn" id="unpick" type="button">Cancel</button></div></div>
+  </div>
+  <div id="deleted" hidden></div>
+</main>
+<dialog id="editor" aria-label="Edit photo"><div class="in2">
+  <div id="ed"></div>
+  <aside class="side">
+    <div class="row" style="justify-content:space-between"><span id="pos" class="dim"></span><button class="btn" id="close" type="button">Close</button></div>
+    <h2 id="fname"></h2><p id="status" class="dim" aria-live="polite"></p><ul class="boxes" id="list"></ul>
+    <div class="row"><select id="kind" aria-label="Type of the box to draw"></select><button class="btn" id="draw" type="button">Draw a box</button></div>
+    <div class="row"><button class="btn solid" id="save" type="button">Save</button><button class="btn" id="revert" type="button">Discard changes</button></div>
+    <div class="row push"><button class="btn" id="prev" type="button">Previous</button><button class="btn" id="next" type="button">Next</button><button class="btn" id="delone" type="button">Delete photo</button></div>
+    <p class="small dim">Drag a box to move it and its handles to resize it. Scroll to zoom. Left and right arrows save and go to the next photo. Option with arrows nudges a box. ⌘Z undoes.</p>
+  </aside></div></dialog>
+<div id="toast" role="status"></div>
+<script src="tool.js"></script><script src="datasets.js"></script>
+</body></html>

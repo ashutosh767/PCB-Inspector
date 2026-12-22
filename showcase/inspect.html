@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inspect a board · PCB Inspector</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f6a9bd'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23151315'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f0702c'/%3E%3C/svg%3E"><link rel="stylesheet" href="tool.css"></head>
+<body class="inspect">
+<nav id="nav" aria-label="Pages"><a href="index.html">PCB Inspector</a><span><a class="on" href="inspect.html" aria-current="page">Inspect</a><a href="datasets.html">Datasets</a><a class="home2" href="index.html#results">Results</a></span></nav>
+<main class="work">
+  <section class="bench" aria-label="Camera and photos">
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted hidden aria-label="Live microscope picture"></video>
+      <div id="cammsg"><h1 id="camtitle">Connect the microscope</h1><p id="camtext" role="status"></p><div class="row"><button class="btn solid" id="start" type="button">Start camera</button><button class="btn files" type="button">Use photo files</button></div></div>
+      <div id="ed" hidden></div><div id="flash"></div>
+    </div>
+    <div class="controls">
+      <button id="shutter" type="button" disabled aria-label="Take a photo and check it"></button>
+      <div class="focus" id="focus"><span>Focus</span><b><i></i></b><span id="focustext" class="dim">no picture</span></div>
+      <span class="grow"></span>
+      <label class="sr-cam"><span class="small dim">Camera </span><select id="cams" aria-label="Camera"></select></label>
+      <button class="btn files" type="button">Add photo files</button><button class="btn" id="live" type="button" hidden>Back to camera</button>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </div>
+    <div id="strip" role="group" aria-label="Photos of this board"></div>
+  </section>
+  <aside class="side">
+    <div id="board">
+      <p class="big" id="verdict" aria-live="polite">Ready</p><p id="summary" style="margin:14px 0"></p><ul class="tally" id="tally"></ul>
+    </div>
+    <div id="one" class="stack" hidden>
+      <p class="big" id="pverdict"></p><p id="pnote" class="dim"></p>
+      <ul class="boxes" id="list"></ul>
+      <div class="row"><select id="kind" aria-label="Type of the box to draw"></select><button class="btn" id="draw" type="button">Draw a box</button></div>
+      <button class="btn solid" id="save" type="button">Save to training data</button>
+      <p class="small dim">Delete boxes that are wrong, fix the type, or draw one it missed. A photo saved with no boxes teaches the model that it is good.</p>
+    </div>
+    <div class="stack push"><button class="btn" id="report" type="button" disabled>Download report</button><button class="btn" id="fresh" type="button" disabled>Start a new board</button><p class="small dim">Space takes a photo. Esc goes back to the camera.</p></div>
+  </aside>
+</main>
+<div id="toast" role="status"></div>
+<script src="tool.js"></script><script src="camera.js"></script><script src="inspect.js"></script>
+</body></html>

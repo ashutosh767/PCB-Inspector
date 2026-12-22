@@ -1,0 +1,18 @@
+# Private or rebuilt on each computer: never uploaded
+env/
+__pycache__/
+.DS_Store
+.claude/
+/app/
+/backups/
+/datasets/*
+!/datasets/.gitkeep
+/deleted_data/
+/history/
+/photos/
+/training_data/
+/runs/
+/yolo11s.pt
+/DATASET_SUMMARY.txt
+*resume*.pdf
+*Resume*.pdf

@@ -1,0 +1,42 @@
+{
+ "source": "test",
+ "time": "2026-12-18T10:53:19",
+ "model_time": 1797523518.901072,
+ "imgsz": 960,
+ "images": 139,
+ "precision": 0.6688,
+ "recall": 0.6924,
+ "map50": 0.6642,
+ "per_class": {
+  "solder_bridge": {
+   "precision": 0.4279,
+   "recall": 0.2,
+   "map50": 0.212,
+   "boxes": 50
+  },
+  "insufficient_solder": {
+   "precision": 0.7797,
+   "recall": 0.8462,
+   "map50": 0.7753,
+   "boxes": 52
+  },
+  "excess_solder": {
+   "precision": 0.6317,
+   "recall": 0.8,
+   "map50": 0.802,
+   "boxes": 15
+  },
+  "missing_component": {
+   "precision": 0.6449,
+   "recall": 0.7719,
+   "map50": 0.6791,
+   "boxes": 57
+  },
+  "component_shift": {
+   "precision": 0.8598,
+   "recall": 0.8438,
+   "map50": 0.8528,
+   "boxes": 32
+  }
+ }
+}

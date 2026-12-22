@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCB Inspector</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --soft:#f7f8fa; --line:#e6e8ec; --text:#1d2129; --muted:#6b7280;
+  --accent:#2563eb; --accent-soft:#e8efff;
+  --pass:#16a34a; --pass-soft:#e9f8ef; --fail:#dc2626; --fail-soft:#fdecec; --check:#d97706; --check-soft:#fff5e6;
+  --stage:#17191e; --r:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--soft)} button:disabled{opacity:.45;cursor:default;background:var(--panel)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{background:#1d4fd8}
+select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+input[type=text],input[type=password]{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+kbd{background:var(--soft);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-size:11.5px}
+
+.app{display:grid;grid-template-rows:60px 1fr;grid-template-columns:250px 1fr 350px;height:100vh}
+header{grid-column:1/4;display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16.5px}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--accent);position:relative}
+.logo i:after{content:"";position:absolute;inset:8px;border:2px solid #fff;border-radius:3px}
+.spacer{flex:1}
+.pill{font-size:12.5px;color:var(--muted);background:var(--soft);border:1px solid var(--line);padding:5px 11px;border-radius:999px}
+.pill b{color:var(--text)}
+.aipill{display:none}
+
+aside{background:var(--panel);overflow:auto}
+aside.left{border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px}
+aside.right{border-left:1px solid var(--line);display:flex;flex-direction:column}
+.big{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;font-size:15px;font-weight:600;border-radius:11px;text-align:left}
+.big svg{width:20px;height:20px;flex:none}
+.big.cam{background:var(--accent);border-color:var(--accent);color:#fff}
+.big.cam:hover{background:#1d4fd8}
+.big.cam.live{background:var(--fail);border-color:var(--fail)}
+.drophint{font-size:12px;color:var(--muted);text-align:center;margin-top:-2px}
+.drophint.over{color:var(--accent);font-weight:600}
+.sect{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px}
+h3{margin:0;font-size:12px;font-weight:600;color:var(--muted)}
+.link{background:none;border:0;padding:0;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline}
+.link:hover{color:var(--text);background:none}
+.thumbs{display:flex;flex-direction:column;gap:6px}
+.thumb{display:flex;gap:10px;align-items:center;padding:6px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+.thumb:hover{background:var(--soft)} .thumb.sel{background:var(--accent-soft);border-color:#c9d8ff}
+.thumb img{width:60px;height:42px;object-fit:cover;border-radius:6px;background:#000}
+.thumb .t{flex:1;min-width:0} .thumb .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.thumb .x{border:0;background:transparent;color:var(--muted);font-size:17px;line-height:1;padding:2px 6px;visibility:hidden}
+.thumb:hover .x,.thumb.sel .x{visibility:visible} .thumb .x:hover{color:var(--fail);background:transparent}
+.badge{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:5px;display:inline-block;margin-top:2px}
+.b-PASS{background:var(--pass-soft);color:var(--pass)} .b-FAIL{background:var(--fail-soft);color:var(--fail)}
+.b-CHECK{background:var(--check-soft);color:var(--check)} .b-WAIT,.b-ERR{background:var(--soft);color:var(--muted)} .b-ERR{color:var(--fail)}
+.small{font-size:12.5px;color:var(--muted)}
+
+main{position:relative;background:var(--stage);overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#view.draw{cursor:crosshair} #view.drag{cursor:grabbing}
+video#live{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#9aa1ae;text-align:center;pointer-events:none}
+.empty .t1{font-size:19px;color:#e9ecf1;font-weight:600}
+.empty kbd{background:#2a2d34;border-color:#3a3e47;color:#e9ecf1}
+.float{position:absolute;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toolbar{left:50%;transform:translateX(-50%);bottom:16px;display:flex;gap:4px;align-items:center;padding:5px}
+.toolbar button{border:0;padding:7px 11px;font-size:13px;border-radius:8px}
+.toolbar button.on{background:var(--accent);color:#fff}
+.toolbar .sep{width:1px;height:22px;background:var(--line);margin:0 3px}
+.toolbar select{border:0;background:var(--soft);font-size:13px}
+.busy{top:14px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:999px;display:none;align-items:center;gap:10px;font-size:13px}
+.spin{width:14px;height:14px;border:2px solid #d6dbe4;border-top-color:var(--accent);border-radius:50%;animation:s .8s linear infinite;flex:none}
+@keyframes s{to{transform:rotate(360deg)}}
+.cambar{top:14px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:14px;padding:8px 12px;width:min(560px,90%)}
+.cambar select{max-width:200px}
+.focus{flex:1;display:flex;flex-direction:column;gap:3px}
+.focus .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.focus .lbl b{color:var(--text)}
+.fbar{height:8px;border-radius:4px;background:#eceef2;position:relative;overflow:hidden}
+.fbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ef4444,#f59e0b,#22c55e)}
+.fbar em{position:absolute;top:0;bottom:0;width:3px;background:var(--text);left:0}
+.capbtn{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:none;gap:10px;align-items:center}
+.shoot{width:72px;height:72px;border-radius:50%;border:5px solid #fff;background:var(--fail);padding:0;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+.shoot:hover{background:#ef4444}
+.capbtn .lbl{color:#fff;font-size:12.5px;text-shadow:0 1px 3px #000}
+.viewtabs{top:14px;right:14px;display:none;padding:3px;gap:2px}
+.viewtabs button{border:0;padding:5px 10px;font-size:12.5px;border-radius:8px}
+.viewtabs button.on{background:var(--accent);color:#fff}
+
+.verdict{padding:18px 18px 12px}
+.vbox{border-radius:var(--r);padding:16px 18px}
+.vbox .v{font-size:30px;font-weight:800;letter-spacing:.5px;line-height:1.1}
+.vbox .s{font-size:13.5px;margin-top:3px}
+.v-PASS{background:var(--pass-soft);color:var(--pass)} .v-FAIL{background:var(--fail-soft);color:var(--fail)}
+.v-CHECK{background:var(--check-soft);color:var(--check)} .v-NONE{background:var(--soft);color:var(--muted)}
+.vbox .s{color:var(--text);opacity:.8}
+.warns{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.warn{font-size:12.5px;background:var(--check-soft);color:#8a4b00;padding:7px 10px;border-radius:8px}
+.aistat{margin:0 18px 6px;padding:9px 11px;border-radius:9px;background:var(--accent-soft);color:#1e40af;font-size:12.5px;display:flex;gap:9px;align-items:center}
+.listhead{padding:6px 18px 4px;display:flex;justify-content:space-between;align-items:baseline}
+.list{flex:1;overflow:auto;padding:4px 14px 10px;display:flex;flex-direction:column;gap:8px}
+.f{border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;cursor:pointer;background:var(--panel)}
+.f:hover{border-color:#cfd5df} .f.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.f.ok{opacity:.55}
+.fh{display:flex;align-items:center;gap:9px}
+.num{width:24px;height:24px;border-radius:50%;background:#f59e0b;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.f.defect .num{background:var(--fail)} .f.ok .num{background:#9ca3af} .f.added .num{background:#c026d3}
+.fh select{flex:1;min-width:0;border:0;background:transparent;font-weight:600;font-size:14px;padding:2px 0;cursor:pointer}
+.hint{margin:4px 0 0 33px;font-size:12.5px;color:var(--muted)}
+.act{display:flex;gap:6px;margin:9px 0 0 33px}
+.act button{flex:1;padding:6px 8px;font-size:12.5px;border-radius:8px}
+.act button.yes.on{background:var(--fail);border-color:var(--fail);color:#fff}
+.act button.no.on{background:#4b5563;border-color:#4b5563;color:#fff}
+.none{color:var(--muted);text-align:center;padding:28px 12px;font-size:13px}
+details.more{margin:0 18px 10px;border-top:1px solid var(--line);padding-top:10px}
+details.more summary{cursor:pointer;color:var(--muted);font-size:12.5px;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary:before{content:"▸ ";} details.more[open] summary:before{content:"▾ ";}
+.dgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px;margin:10px 0}
+.dgrid span:nth-child(odd){color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+.note{font-size:12px;color:var(--muted);background:var(--soft);padding:6px 9px;border-radius:7px}
+.drow{display:flex;gap:8px}
+.drow button{flex:1;font-size:12.5px;padding:6px 8px}
+.foot{border-top:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.foot button{padding:11px}
+
+.drawer{position:fixed;top:0;right:0;bottom:0;width:380px;background:var(--panel);border-left:1px solid var(--line);
+  box-shadow:-12px 0 40px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .2s;z-index:7;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dhead h2{margin:0;font-size:17px}
+.dbody{padding:6px 20px 20px;overflow:auto}
+.set{padding:14px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border-bottom:0}
+.set h4{margin:0 0 3px;font-size:13.5px}
+.set p{margin:0 0 9px;font-size:12.5px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 13px;border-radius:7px;color:var(--muted)}
+.seg button.on{background:var(--panel);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chk{display:flex;align-items:center;gap:9px;margin:6px 0;cursor:pointer}
+.chk input{width:16px;height:16px}
+.stat{display:flex;justify-content:space-between;font-size:13px;padding:4px 0}
+.stat span:first-child{color:var(--muted)}
+.keys{font-size:12.5px;color:var(--muted);line-height:2}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.18);display:none;z-index:6}
+
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,10px);background:#1f2329;color:#fff;padding:11px 16px;border-radius:10px;
+  max-width:460px;box-shadow:0 10px 30px rgba(0,0,0,.3);opacity:0;transition:.2s;pointer-events:none;z-index:9;font-size:13.5px}
+.toast.show{opacity:1;transform:translate(-50%,0)} .toast.err{background:#b91c1c} .toast.good{background:#15803d}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:8}
+.modal .card{background:var(--panel);border-radius:14px;padding:22px;width:440px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h2{margin:0 0 6px;font-size:17px} .modal p{color:var(--muted);margin:0 0 14px;font-size:13px}
+.modal input{width:100%;margin-bottom:14px}
+.modal code{background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.row{display:flex;gap:8px} .row>*{flex:1}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo"><i></i>PCB Inspector</div>
+    <div class="spacer"></div>
+    <span class="pill aipill" id="chipAI"></span>
+    <span class="pill" id="chipLab">Saved for training: <b>0</b></span>
+    <button id="openSettings">⚙︎ Settings</button>
+  </header>
+
+  <aside class="left">
+    <button class="big cam" id="camBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Camera</span></button>
+    <button class="big" id="drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg><span>Open photos</span></button>
+    <div class="drophint" id="dropHint">or drag photos anywhere</div>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <div class="sect"><h3>Photos</h3><button class="link" id="clearAll" style="display:none">Clear all</button></div>
+    <div class="thumbs" id="thumbs"><div class="small">No photos yet.</div></div>
+  </aside>
+
+  <main id="main">
+    <canvas id="view"></canvas>
+    <video id="live" autoplay playsinline muted></video>
+    <div class="empty" id="empty">
+      <div class="t1">Take or open a microscope photo</div>
+      <div>Press <b style="color:#e9ecf1">Camera</b>, or drag photos here.</div>
+    </div>
+    <div class="float busy" id="busy"><div class="spin"></div><span id="busyTxt">Checking…</span></div>
+    <div class="float cambar" id="camBar">
+      <select id="camSel" title="Camera"><option value="">Camera…</option></select>
+      <div class="focus" id="focusBox">
+        <div class="lbl"><span>Focus</span><b id="focusTxt">–</b></div>
+        <div class="fbar"><i id="focusBar"></i><em id="focusPeak"></em></div>
+      </div>
+    </div>
+    <div class="capbtn" id="capBtns">
+      <button class="shoot" id="capture" title="Take photo (Space)"></button>
+      <button id="camStop">Close camera</button>
+    </div>
+    <div class="float viewtabs" id="viewTabs">
+      <button data-v="photo" class="on">Photo</button><button data-v="ref">Good reference</button><button data-v="diff">Difference</button>
+    </div>
+    <div class="float toolbar" id="toolbar" style="display:none">
+      <button id="fit" title="Fit to window (F)">Fit</button>
+      <button id="zout" title="Zoom out">−</button><button id="zin" title="Zoom in">+</button>
+      <span class="sep"></span>
+      <button id="tDraw" title="Draw a box around a defect the software missed (D)">✎ Draw box</button>
+      <select id="drawClass" title="Type for the box you draw"></select>
+    </div>
+  </main>
+
+  <aside class="right">
+    <div class="verdict">
+      <div class="vbox v-NONE" id="vbox"><div class="v" id="vtext">–</div><div class="s" id="vsub">No photo open</div></div>
+      <div class="warns" id="warns"></div>
+    </div>
+    <div class="aistat" id="aiStatus" style="display:none"><div class="spin"></div><span></span></div>
+    <div class="listhead"><h3 id="listTitle">Defects</h3></div>
+    <div class="list" id="list"><div class="none">Defects will be listed here.</div></div>
+    <details class="more" id="more" style="display:none">
+      <summary>Details</summary>
+      <div class="dgrid" id="meta"></div>
+      <div class="notes" id="notes"></div>
+      <div class="drow"><button id="reanalyse">Check again</button><button id="saveRef" title="Use this photo as a known-good reference">Save as good reference</button></div>
+    </details>
+    <div class="foot">
+      <button class="primary" id="saveLabels" disabled>Save for training</button>
+      <button id="report" disabled>Download report</button>
+    </div>
+  </aside>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="drawer" id="drawer">
+  <div class="dhead"><h2>Settings</h2><button id="closeSettings">Done</button></div>
+  <div class="dbody">
+    <div class="set">
+      <h4>AI inspector</h4>
+      <p>Also looks for missing parts and solder defects. Free runs on this Mac; Claude is paid and most accurate.</p>
+      <div class="seg" id="aiSeg"><button data-v="off" class="on">Off</button><button data-v="local">Free</button><button data-v="claude">Claude</button></div>
+      <p id="aiNote" style="margin:8px 0 0"></p>
+    </div>
+    <div class="set">
+      <h4>Sensitivity</h4>
+      <p>High finds smaller differences, with more false alarms.</p>
+      <div class="seg" id="sens"><button data-v="low">Low</button><button data-v="normal" class="on">Normal</button><button data-v="high">High</button></div>
+    </div>
+    <div class="set">
+      <h4>Board</h4>
+      <p>Only used to compare with good reference photos.</p>
+      <select id="board"><option value="auto">Auto-detect</option></select>
+    </div>
+    <div class="set">
+      <h4>On the photo</h4>
+      <label class="chk"><input type="checkbox" id="tBoxes" checked> Show defect boxes</label>
+      <label class="chk"><input type="checkbox" id="tRows"> Show the pin rows that were checked</label>
+    </div>
+    <div class="set">
+      <h4>Status</h4>
+      <div class="stat"><span>Saved for training</span><b id="stLab">0</b></div>
+      <div class="stat"><span>Trained model</span><b id="chipModel">none</b></div>
+      <div class="stat"><span>Good reference photos</span><b id="chipRef">none</b></div>
+    </div>
+    <div class="set">
+      <h4>Keyboard</h4>
+      <div class="keys">
+        <kbd>Space</kbd> take photo &nbsp; <kbd>←</kbd> <kbd>→</kbd> previous / next photo<br>
+        <kbd>Tab</kbd> next defect &nbsp; <kbd>Y</kbd> defect &nbsp; <kbd>N</kbd> not a defect<br>
+        <kbd>D</kbd> draw box &nbsp; <kbd>F</kbd> fit &nbsp; scroll to zoom, drag to move
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="card">
+  <h2 id="mTitle">Save as good reference</h2>
+  <p id="mText"></p>
+  <input type="text" id="mInput" placeholder="Board name, e.g. FC">
+  <div class="row"><button id="mCancel">Cancel</button><button class="primary" id="mOk">Save</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const PRETTY = s => s === 'anomaly' ? 'Unknown: choose type' : s.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const COL = {open: '#f59e0b', defect: '#ef4444', ok: '#9ca3af', added: '#d946ef', pin: '#38bdf8'};
+
+let CLASSES = [], STATUS = {};
+let photos = [], cur = -1, queue = [], running = false, aiQueue = [], aiRunning = false;
+let sensitivity = 'normal', viewMode = 'photo', showBoxes = true, showRows = false, drawMode = false;
+let view = {s: 1, x: 0, y: 0}, selected = null;
+let stream = null, focusPeak = 0, focusTimer = null;
+let aiMode = 'off'; try { aiMode = localStorage.getItem('aoiAI') || 'off'; } catch (e) {}
+
+// ---------------- server ----------------
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function loadStatus() {
+  STATUS = await api('/api/status');
+  CLASSES = STATUS.classes;
+  const b = $('#board'), keep = b.value;
+  b.innerHTML = '<option value="auto">Auto-detect</option>' +
+    Object.entries(STATUS.boards).map(([k, n]) => `<option value="${k}">${k} (${n} ref.)</option>`).join('');
+  b.value = [...b.options].some(o => o.value === keep) ? keep : 'auto';
+  const nb = Object.keys(STATUS.boards).length;
+  $('#chipRef').textContent = nb ? Object.entries(STATUS.boards).map(([k, n]) => `${k} (${n})`).join(', ') : 'none';
+  $('#chipModel').textContent = STATUS.models.length ? STATUS.models.join(', ') : 'none';
+  $('#chipLab').innerHTML = `Saved for training: <b>${STATUS.labelled}</b>`;
+  $('#stLab').textContent = STATUS.labelled;
+  if (aiMode === 'claude' && !STATUS.claude.key) aiMode = 'off';
+  if (aiMode === 'local' && !(STATUS.local.running && STATUS.local.installed)) aiMode = 'off';
+  renderAI();
+  $('#drawClass').innerHTML = CLASSES.map(c => `<option value="${c}">${PRETTY(c)}</option>`).join('');
+}
+
+// ---------------- photos & analysis ----------------
+function addPhoto(dataURL, name) {
+  const img = new Image();
+  const p = {name, dataURL, img, result: null, status: 'WAIT', review: {}, label: {}, added: []};
+  img.onload = () => { if (photos[cur] === p) { fit(); draw(); } };
+  img.src = dataURL;
+  photos.push(p);
+  select(photos.length - 1);
+  enqueue(p);
+}
+function enqueue(p) { queue.push(p); p.status = 'WAIT'; renderThumbs(); pump(); }
+async function pump() {
+  if (running || !queue.length) return;
+  running = true;
+  const p = queue.shift();
+  setBusy(`Checking ${p.name}…`);
+  try {
+    const res = await api('/api/analyze', {image: p.dataURL, name: p.name, board: $('#board').value, sensitivity, ai: 'off'});
+    if (res.trimmed_image) {              // black bars were cut off: show the photo itself
+      p.dataURL = res.trimmed_image; delete res.trimmed_image;
+      const im = new Image(); im.onload = () => { if (photos[cur] === p) { fit(); draw(); } }; im.src = p.dataURL; p.img = im;
+    }
+    p.result = res; p.status = res.verdict; p.review = {}; p.label = {};
+    res.findings.forEach(f => p.label[f.id] = f.label);
+    p.heat = res.heatmap ? Object.assign(new Image(), {src: res.heatmap}) : null;
+    p.ref = res.reference ? Object.assign(new Image(), {src: res.reference}) : null;
+    if (aiMode !== 'off') queueAI(p);
+  } catch (e) { p.status = 'ERR'; p.error = e.message; toast(e.message, 'err'); }
+  running = false;
+  setBusy(null);
+  renderThumbs();
+  if (photos[cur] === p) { selected = null; renderPanel(); draw(); }
+  pump();
+}
+// ---------------- AI inspector, in the background ----------------
+function queueAI(p) {
+  if (!p.result || aiQueue.includes(p)) return;
+  p.aiPending = aiMode; aiQueue.push(p); renderThumbs(); if (photos[cur] === p) renderPanel(); pumpAI();
+}
+async function pumpAI() {
+  if (aiRunning || !aiQueue.length) return;
+  aiRunning = true;
+  const p = aiQueue.shift(), mode = p.aiPending, t0 = Date.now();
+  p.aiStart = t0;
+  const tick = setInterval(() => { if (photos[cur] === p) renderAIStatus(p); }, 1000);
+  try {
+    if (p.result && photos.includes(p)) {
+      const old = Object.fromEntries(p.result.findings.map(f => [f.id, f.label]));
+      const res = await api('/api/ai', {id: p.result.id, ai: mode, board: $('#board').value});
+      res.findings.forEach(f => { if (p.label[f.id] === undefined || p.label[f.id] === old[f.id]) p.label[f.id] = f.label; });
+      p.result = res; p.status = res.verdict;
+    }
+  } catch (e) { toast('AI inspector: ' + e.message, 'err'); }
+  clearInterval(tick);
+  p.aiPending = null; aiRunning = false;
+  renderThumbs();
+  if (photos[cur] === p) { renderPanel(); draw(); }
+  pumpAI();
+}
+function renderAIStatus(p) {
+  const el = $('#aiStatus'); if (!el) return;
+  if (!p || !p.aiPending) { el.style.display = 'none'; return; }
+  const who = p.aiPending === 'local' ? 'Free AI' : 'Claude';
+  const wait = aiQueue.indexOf(p);
+  el.style.display = 'flex';
+  el.querySelector('span').textContent = wait >= 0
+    ? `${who} will check this photo next (${wait + 1} waiting).`
+    : `${who} is checking this photo… ${Math.round((Date.now() - p.aiStart) / 1000)} s`;
+}
+function setBusy(t) { $('#busy').style.display = t ? 'flex' : 'none'; if (t) $('#busyTxt').textContent = t; }
+
+async function readFiles(files) {      // one by one, so photos keep their order
+  const list = [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|bmp|tiff?)$/i.test(f.name))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+  if (!list.length) return toast('Those files are not photos (use JPG, PNG, BMP or TIFF).', 'err');
+  for (const f of list) {
+    const url = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); });
+    addPhoto(url, f.name);
+  }
+}
+
+// ---------------- selection / thumbs ----------------
+function select(i) {
+  if (i < 0 || i >= photos.length) return;
+  cur = i; selected = null; viewMode = 'photo';
+  document.querySelectorAll('#viewTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === 'photo'));
+  if (stream) stopCamera();
+  $('#empty').style.display = 'none';
+  $('#toolbar').style.display = 'flex';
+  fit(); renderThumbs(); renderPanel(); draw();
+}
+function removePhoto(i) {      // only removes it from this list; saved photos and labels stay
+  const p = photos[i]; if (!p) return;
+  queue = queue.filter(q => q !== p); aiQueue = aiQueue.filter(q => q !== p);
+  photos.splice(i, 1);
+  if (!photos.length) { cur = -1; showNothing(); renderThumbs(); return; }
+  if (i < cur || cur >= photos.length) cur = Math.max(0, cur - 1);
+  select(cur);
+}
+function clearAll() {
+  if (!photos.length || !window.confirm(`Remove all ${photos.length} photos from the list? Saved photos and labels are kept.`)) return;
+  photos = []; queue = []; aiQueue = []; cur = -1; showNothing(); renderThumbs();
+}
+function showNothing() {
+  selected = null; viewMode = 'photo';
+  $('#empty').style.display = stream ? 'none' : 'flex';
+  $('#toolbar').style.display = 'none'; $('#viewTabs').style.display = 'none';
+  $('#vbox').className = 'vbox v-NONE'; $('#vtext').textContent = '–'; $('#vsub').textContent = 'No photo open';
+  $('#warns').innerHTML = ''; $('#more').style.display = 'none'; $('#listTitle').textContent = 'Defects';
+  $('#list').innerHTML = '<div class="none">Defects will be listed here.</div>'; renderAIStatus(null);
+  ['#saveLabels', '#saveRef', '#report'].forEach(s => $(s).disabled = true);
+  draw();
+}
+function renderThumbs() {
+  const el = $('#thumbs');
+  $('#clearAll').style.display = photos.length ? 'inline' : 'none';
+  if (!photos.length) { el.innerHTML = '<div class="small">No photos yet.</div>'; return; }
+  el.innerHTML = photos.map((p, i) => {
+    const st = p.status, n = p.result ? items(p).filter(x => x.state !== 'ok').length : 0;
+    const txt = (st === 'WAIT' ? 'Checking…' : st === 'ERR' ? 'Error' : st + (st === 'FAIL' ? ` · ${n}` : '')) + (p.aiPending ? ' · AI…' : '');
+    return `<div class="thumb ${i === cur ? 'sel' : ''}" data-i="${i}"><img src="${p.dataURL}"><div class="t">
+      <div class="n">${esc(p.name)}</div><span class="badge b-${st}">${txt}</span></div>
+      <button class="x" title="Remove from the list">×</button></div>`;
+  }).join('');
+  el.querySelectorAll('.thumb').forEach(t => t.onclick = e => {
+    if (e.target.closest('.x')) removePhoto(+t.dataset.i); else select(+t.dataset.i);
+  });
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+// ---------------- right panel ----------------
+function items(p) {   // findings + boxes drawn by hand, in display order
+  if (!p || !p.result) return [];
+  const a = p.result.findings.map(f => ({...f, kind: 'found', label: p.label[f.id], state: p.review[f.id] || 'open'}));
+  const b = p.added.map((x, k) => ({id: 'a' + k, kind: 'added', label: x.label, box: x.box, hint: 'Drawn by you',
+    sources: ['You'], score: 1, state: 'defect'}));
+  return a.concat(b);
+}
+function liveVerdict(p) {
+  const r = p.result; if (!r) return null;
+  const its = items(p);
+  const defects = its.filter(i => i.state === 'defect').length, open = its.filter(i => i.state === 'open').length;
+  if (!its.length) return {v: r.verdict, sub: r.verdict === 'PASS' ? 'No defects found' : 'Nothing found, see the note below'};
+  if (open) return {v: 'FAIL', sub: `${its.length} possible defect${its.length > 1 ? 's' : ''} · ${open} to review`};
+  if (defects) return {v: 'FAIL', sub: `${defects} confirmed defect${defects > 1 ? 's' : ''}`};
+  const strict = STATUS.settings && STATUS.settings.strict_pass;
+  const trusted = r.checks.some(c => c === 'Reference' || c === 'Trained model') && !r.quality.problems.length;
+  return !strict || trusted ? {v: 'PASS', sub: 'Reviewed: no real defects'}
+                            : {v: 'CHECK', sub: 'Reviewed, but no good reference for this view'};
+}
+function shortWarn(t) {        // the photo-quality messages, made short for the panel
+  if (/^Glare/.test(t)) return 'Glare on the photo: dim the LEDs or add a diffuser.';
+  if (/blur/i.test(t)) return 'Photo is blurred: refocus and take it again.';
+  if (/dark/i.test(t)) return 'Photo is too dark.';
+  if (/bright/i.test(t)) return 'Photo is too bright.';
+  return t;
+}
+function renderPanel() {
+  const p = photos[cur];
+  const has = !!(p && p.result);
+  ['#saveLabels', '#saveRef', '#report'].forEach(s => $(s).disabled = !has);
+  $('#viewTabs').style.display = has && (p.heat || p.ref) ? 'inline-flex' : 'none';
+  if (!p) return;
+  if (!has) {
+    renderAIStatus(null);
+    $('#vbox').className = 'vbox v-NONE';
+    $('#vtext').textContent = p.status === 'ERR' ? 'Error' : 'Checking…';
+    $('#vsub').textContent = p.status === 'ERR' ? p.error : 'One moment';
+    $('#warns').innerHTML = ''; $('#more').style.display = 'none';
+    $('#list').innerHTML = '';
+    return;
+  }
+  renderAIStatus(p);
+  const r = p.result, lv = liveVerdict(p);
+  $('#vbox').className = 'vbox v-' + lv.v;
+  $('#vtext').textContent = lv.v;
+  $('#vsub').textContent = lv.sub;
+  // only what needs action stays visible: photo-quality warnings and a note when nothing was found
+  const keyNote = !r.findings.length && !p.added.length ? r.notes.filter(n => /Only the pin check|cannot be ruled out|did not run/.test(n)).slice(0, 1) : [];
+  $('#warns').innerHTML = r.quality.problems.map(t => `<div class="warn">${esc(shortWarn(t))}</div>`).join('') +
+    keyNote.map(t => `<div class="warn" style="background:var(--soft);color:var(--muted)">${esc(t)}</div>`).join('');
+  // everything else goes under Details
+  const q = r.quality;
+  const rows = [['Checks', r.checks.join(', ')], ['Time', `${r.seconds} s${r.ai_seconds ? ' + AI ' + r.ai_seconds + ' s' : ''}`],
+    ['Sharpness', q.sharpness], ['Brightness', q.brightness], ['Glare', q.glare + '%'], ['Pin rows checked', r.pin_rows.length]];
+  if (r.matched.board) rows.unshift(['Matched', `${r.matched.board} · ${r.matched.view}`]);
+  $('#meta').innerHTML = rows.map(([k, v]) => `<span>${k}</span><span>${esc(v)}</span>`).join('');
+  $('#notes').innerHTML = r.notes.filter(n => !keyNote.includes(n)).map(t => `<div class="note">${esc(t)}</div>`).join('');
+  $('#more').style.display = 'block';
+  // findings
+  const its = items(p);
+  $('#listTitle').textContent = its.length ? `Defects (${its.length})` : 'Defects';
+  if (!its.length) {
+    $('#list').innerHTML = '<div class="none">No defects found.<br><br>See one the software missed? Use <b>✎ Draw box</b> under the photo.</div>';
+    return;
+  }
+  $('#list').innerHTML = its.map((it, k) => {
+    const opts = (it.label === 'anomaly' ? ['anomaly'] : []).concat(CLASSES)
+      .map(c => `<option value="${c}" ${c === it.label ? 'selected' : ''}>${PRETTY(c)}</option>`).join('');
+    const cls = ['f', it.state === 'defect' ? 'defect' : '', it.state === 'ok' ? 'ok' : '', it.kind === 'added' ? 'added' : '', selected === it.id ? 'sel' : ''].join(' ');
+    const act = it.kind === 'added'
+      ? `<button class="del">Remove box</button>`
+      : `<button class="yes ${it.state === 'defect' ? 'on' : ''}">Defect</button><button class="no ${it.state === 'ok' ? 'on' : ''}">Not a defect</button>`;
+    const by = it.kind === 'added' ? 'Drawn by you' : `${esc(it.hint)}`;
+    return `<div class="${cls}" data-id="${it.id}">
+      <div class="fh"><span class="num">${k + 1}</span><select title="Change the defect type">${opts}</select></div>
+      <div class="hint">${by}</div>
+      <div class="act">${act}</div></div>`;
+  }).join('');
+  $('#list').querySelectorAll('.f').forEach(el => {
+    const id = el.dataset.id, it = its.find(i => String(i.id) === id);
+    el.onclick = e => { if (e.target.closest('select,button')) return; focusItem(it); };
+    el.querySelector('select').onchange = e => {
+      if (it.kind === 'added') p.added[+id.slice(1)].label = e.target.value; else p.label[it.id] = e.target.value;
+      draw();
+    };
+    const yes = el.querySelector('.yes'), no = el.querySelector('.no'), del = el.querySelector('.del');
+    if (yes) yes.onclick = () => review(it, 'defect');
+    if (no) no.onclick = () => review(it, 'ok');
+    if (del) del.onclick = () => { p.added.splice(+id.slice(1), 1); selected = null; renderPanel(); renderThumbs(); draw(); };
+  });
+}
+function review(it, state) {
+  const p = photos[cur];
+  p.review[it.id] = p.review[it.id] === state ? undefined : state;
+  selected = it.id; renderPanel(); renderThumbs(); draw();
+}
+function focusItem(it) {
+  selected = it.id;
+  if (viewMode !== 'photo') setViewMode('photo');
+  const c = $('#view'), [x, y, w, h] = it.box;
+  const s = Math.min(c.clientWidth / (w * 14), c.clientHeight / (h * 14), 1.2);   // show the neighbours too
+  view.s = Math.max(s, 0.05);
+  view.x = c.clientWidth / 2 - (x + w / 2) * view.s;
+  view.y = c.clientHeight / 2 - (y + h / 2) * view.s;
+  renderPanel(); draw();
+}
+
+// ---------------- viewer ----------------
+function curImage() {
+  const p = photos[cur]; if (!p) return null;
+  if (viewMode === 'diff' && p.heat) return p.heat;
+  if (viewMode === 'ref' && p.ref) return p.ref;
+  return p.img;
+}
+function fit() {
+  const c = $('#view'), im = curImage();
+  if (!im || !im.naturalWidth) return;
+  view.s = Math.min(c.clientWidth / im.naturalWidth, (c.clientHeight - 70) / im.naturalHeight) * 0.96;
+  view.x = (c.clientWidth - im.naturalWidth * view.s) / 2;
+  view.y = (c.clientHeight - 60 - im.naturalHeight * view.s) / 2;
+}
+function draw(tmp) {
+  const c = $('#view'), dpr = window.devicePixelRatio || 1;
+  if (c.width !== c.clientWidth * dpr || c.height !== c.clientHeight * dpr) { c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr; }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, c.clientWidth, c.clientHeight);
+  const p = photos[cur], im = curImage();
+  if (!p || !im || !im.complete) return;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, view.x, view.y, im.naturalWidth * view.s, im.naturalHeight * view.s);
+  if (viewMode !== 'photo' || !p.result) return;
+  const T = ([x, y, w, h]) => [view.x + x * view.s, view.y + y * view.s, w * view.s, h * view.s];
+  if (showRows) {
+    g.setLineDash([6, 4]); g.lineWidth = 1.5; g.strokeStyle = COL.pin; g.font = '11px sans-serif'; g.fillStyle = COL.pin;
+    p.result.pin_rows.forEach(r => { const [x, y, w, h] = T(r.box); g.strokeRect(x - 3, y - 3, w + 6, h + 6); g.fillText(r.pins + ' pins', x, y - 6); });
+    g.setLineDash([]);
+  }
+  if (showBoxes) {
+    items(p).forEach((it, k) => {
+      const [x, y, w, h] = T(it.box), pad = 4;
+      const col = it.kind === 'added' ? COL.added : COL[it.state];
+      const sel = selected === it.id;
+      g.lineWidth = sel ? 3.5 : 2.4;
+      if (sel) { g.shadowColor = col; g.shadowBlur = 12; }
+      g.setLineDash(it.state === 'ok' ? [5, 4] : []);
+      g.strokeStyle = col;
+      g.strokeRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad);
+      g.shadowBlur = 0; g.setLineDash([]);
+      const text = `${k + 1}  ${PRETTY(it.label)}`;
+      g.font = '600 12px -apple-system,sans-serif';
+      const tw = g.measureText(text).width + 12, ty = y - pad - 22 < 0 ? y + h + pad : y - pad - 22;
+      g.fillStyle = col; g.globalAlpha = it.state === 'ok' ? 0.6 : 0.95;
+      roundRect(g, x - pad, ty, tw, 20, 6); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = '#fff';
+      g.fillText(text, x - pad + 6, ty + 14);
+    });
+  }
+  if (tmp) { g.strokeStyle = COL.added; g.lineWidth = 2; g.setLineDash([6, 3]); g.strokeRect(...T(tmp)); g.setLineDash([]); }
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function toImg(e) { const r = $('#view').getBoundingClientRect(); return [(e.clientX - r.left - view.x) / view.s, (e.clientY - r.top - view.y) / view.s]; }
+function zoomAt(f, cx, cy) { const s2 = Math.min(Math.max(view.s * f, 0.02), 20); view.x = cx - (cx - view.x) * s2 / view.s; view.y = cy - (cy - view.y) * s2 / view.s; view.s = s2; draw(); }
+function setViewMode(v) {
+  viewMode = v;
+  document.querySelectorAll('#viewTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  fit(); draw();
+}
+
+(function viewerEvents() {
+  const c = $('#view');
+  let drag = null;
+  c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  c.addEventListener('mousedown', e => {
+    if (cur < 0) return;
+    if (drawMode && viewMode === 'photo' && photos[cur].result) { drag = {mode: 'draw', a: toImg(e)}; return; }
+    drag = {mode: 'pan', x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false};
+    c.classList.add('drag');
+  });
+  window.addEventListener('mousemove', e => {
+    if (!drag) return;
+    if (drag.mode === 'pan') {
+      view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y;
+      drag.moved = drag.moved || Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3; draw();
+    } else { const b = toImg(e); drag.box = [Math.min(drag.a[0], b[0]), Math.min(drag.a[1], b[1]), Math.abs(b[0] - drag.a[0]), Math.abs(b[1] - drag.a[1])]; draw(drag.box); }
+  });
+  window.addEventListener('mouseup', e => {
+    if (!drag) return;
+    c.classList.remove('drag');
+    const p = photos[cur];
+    if (drag.mode === 'draw' && drag.box && drag.box[2] > 4 && drag.box[3] > 4) {
+      p.added.push({label: $('#drawClass').value, box: drag.box.map(Math.round)});
+      selected = 'a' + (p.added.length - 1); renderPanel(); renderThumbs(); draw();
+    } else if (drag.mode === 'pan' && !drag.moved && p && p.result && viewMode === 'photo') {
+      const [ix, iy] = toImg(e);
+      const hit = items(p).reverse().find(it => ix >= it.box[0] - 6 && ix <= it.box[0] + it.box[2] + 6 && iy >= it.box[1] - 6 && iy <= it.box[1] + it.box[3] + 6);
+      selected = hit ? hit.id : null; renderPanel(); draw();
+      if (hit) { const el = document.querySelector(`.f[data-id="${hit.id}"]`); if (el) el.scrollIntoView({block: 'nearest'}); }
+    }
+    drag = null;
+  });
+  window.addEventListener('resize', () => draw());
+})();
+
+// ---------------- camera ----------------
+async function listCameras() {
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const sel = $('#camSel'), keep = sel.value || localStorage.getItem('aoiCam') || '';
+    sel.innerHTML = devs.map((d, i) => `<option value="${d.deviceId}">${esc(d.label || 'Camera ' + (i + 1))}</option>`).join('') || '<option value="">No camera found</option>';
+    const guess = devs.find(d => /micro|usb|uvc|digital/i.test(d.label) && !/facetime|iphone/i.test(d.label));
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep; else if (guess) sel.value = guess.deviceId;
+  } catch (e) { /* no permission yet */ }
+}
+async function startCamera() {
+  try {
+    const id = $('#camSel').value;
+    stream = await navigator.mediaDevices.getUserMedia({video: {deviceId: id ? {exact: id} : undefined, width: {ideal: 3840}, height: {ideal: 2160}}});
+    try { localStorage.setItem('aoiCam', id); } catch (e) {}
+    const v = $('#live'); v.srcObject = stream; v.style.display = 'block';
+    $('#capBtns').style.display = 'flex'; $('#camBar').style.display = 'flex';
+    $('#empty').style.display = 'none'; $('#toolbar').style.display = 'none'; $('#viewTabs').style.display = 'none';
+    $('#camBtn').classList.add('live'); $('#camBtn span').textContent = 'Stop camera';
+    focusPeak = 0; focusTimer = setInterval(measureFocus, 300);
+    listCameras();
+  } catch (e) { toast('Camera could not start: ' + e.message + '. Allow camera access for this browser in System Settings › Privacy & Security › Camera.', 'err'); }
+}
+function stopCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; clearInterval(focusTimer);
+  $('#live').style.display = 'none'; $('#capBtns').style.display = 'none'; $('#camBar').style.display = 'none';
+  $('#camBtn').classList.remove('live'); $('#camBtn span').textContent = 'Camera';
+  if (cur >= 0) { $('#toolbar').style.display = 'flex'; renderPanel(); draw(); } else $('#empty').style.display = 'flex';
+}
+function measureFocus() {          // sharpness of the live picture (variance of the Laplacian)
+  const v = $('#live'); if (!v.videoWidth) return;
+  const w = 320, h = Math.round(320 * v.videoHeight / v.videoWidth);
+  const c = measureFocus.c || (measureFocus.c = document.createElement('canvas')); c.width = w; c.height = h;
+  const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(v, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+  let s = 0, s2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, l = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w]; s += l; s2 += l * l; n++;
+  }
+  const val = s2 / n - (s / n) ** 2; focusPeak = Math.max(focusPeak * 0.995, val);
+  const scale = Math.max(focusPeak * 1.15, 1);
+  $('#focusBar').style.width = Math.min(100, val / scale * 100) + '%';
+  $('#focusPeak').style.left = Math.min(100, focusPeak / scale * 100) + '%';
+  $('#focusTxt').textContent = val >= focusPeak * 0.9 ? 'Sharp' : val >= focusPeak * 0.7 ? 'Nearly' : 'Blurred';
+}
+function capture() {
+  const v = $('#live'); if (!v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  const t = new Date(), pad = n => String(n).padStart(2, '0');
+  const name = `capture_${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}.jpg`;
+  const url = c.toDataURL('image/jpeg', 0.95);
+  stopCamera();
+  addPhoto(url, name);
+}
+
+// ---------------- actions ----------------
+async function saveLabels() {
+  const p = photos[cur]; if (!p || !p.result) return;
+  if (p.aiPending) return toast('The AI inspector is still checking this photo. Save after its findings are added.', 'err');
+  const its = items(p);
+  const open = its.filter(i => i.state === 'open').length;
+  if (open) return toast(`First mark each possible defect: ${open} still need "Defect" or "Not a defect".`, 'err');
+  const boxes = its.filter(i => i.state === 'defect');
+  const bad = boxes.find(b => !CLASSES.includes(b.label));
+  if (bad) return toast('Choose a type for every defect (one is still "Unknown").', 'err');
+  try {
+    const board = p.result.matched.board || ($('#board').value !== 'auto' ? $('#board').value : 'UNKNOWN');
+    const r = await api('/api/labels', {id: p.result.id, board, boxes: boxes.map(b => ({label: b.label, box: b.box}))});
+    toast(`Saved for training${r.boxes ? ` with ${r.boxes} defect box${r.boxes === 1 ? '' : 'es'}` : ' as a good photo'}. ${r.total} photos saved so far.`, 'good');
+    loadStatus();
+  } catch (e) { toast(e.message, 'err'); }
+}
+let modalOk = null;
+function openModal(title, html, placeholder, value, okText, onOk, password) {
+  $('#mTitle').textContent = title; $('#mText').innerHTML = html;
+  $('#mInput').style.display = placeholder === null ? 'none' : 'block';
+  $('#mInput').placeholder = placeholder; $('#mInput').value = value || '';
+  $('#mInput').type = password ? 'password' : 'text'; $('#mOk').textContent = okText;
+  modalOk = onOk; $('#modal').style.display = 'flex'; $('#mInput').focus();
+}
+function closeModal() { $('#modal').style.display = 'none'; modalOk = null; }
+function modalSubmit() {
+  const info = $('#mInput').style.display === 'none', v = $('#mInput').value.trim(), f = modalOk;
+  if ((!v && !info) || !f) return; closeModal(); f(v);
+}
+function askReference() {
+  const p = photos[cur]; if (!p || !p.result) return;
+  const its = items(p).filter(i => i.state !== 'ok');
+  openModal('Save as good reference',
+    (its.length ? '<b style="color:var(--check)">This photo still has possible defects.</b> Only save photos of a board you know is good. ' : '') +
+    'Future photos of the same area will be compared with this one. Give the board a short name:',
+    'Board name, e.g. FC', p.result.matched.board || ($('#board').value !== 'auto' ? $('#board').value : ''), 'Save', saveReference);
+}
+async function saveReference(board) {
+  const p = photos[cur]; if (!p || !p.result) return;
+  try { const r = await api('/api/reference', {id: p.result.id, board}); toast(`Saved as good reference ${r.saved}.`, 'good'); loadStatus(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function renderAI() {
+  document.querySelectorAll('#aiSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === aiMode));
+  const pill = $('#chipAI');
+  pill.style.display = aiMode === 'off' ? 'none' : 'inline-block';
+  pill.innerHTML = `AI inspector: <b>${aiMode === 'local' ? 'Free' : 'Claude'}</b>`;
+  const note = {off: 'Off: only the pin check runs.',
+    local: `Free: ${STATUS.local ? STATUS.local.model : ''} on this Mac. 30–120 s per photo.`,
+    claude: `Claude: ${STATUS.claude ? STATUS.claude.model : ''}. Paid per photo. <a href="#" id="chgKey">Change API key</a>`}[aiMode];
+  $('#aiNote').innerHTML = note;
+  const k = $('#chgKey'); if (k) k.onclick = e => { e.preventDefault(); askClaudeKey(false); };
+}
+function localHelp() {
+  const L = STATUS.local || {}, m = esc(L.model || 'qwen3-vl:4b-instruct');
+  const step = !L.running
+    ? `<b>Ollama is not running.</b><br>1. Download Ollama from <b>ollama.com</b>, install it and open it.<br>2. In Terminal run:<br><code>ollama pull ${m}</code>`
+    : `<b>Ollama is running, but the model is not downloaded yet.</b><br>In Terminal run:<br><code>ollama pull ${m}</code>`;
+  openModal('Set up the free AI inspector', step +
+    '<br><br>It is about 3 GB. Photos stay on your Mac and nothing is paid. Press <b>Check again</b> when the download has finished.',
+    null, '', 'Check again', async () => { await loadStatus(); setAI('local'); });
+}
+function askClaudeKey(thenOn) {
+  openModal('Connect Claude',
+    'Claude looks at each photo like an inspector and boxes the defects it sees. ' +
+    'Paste your Anthropic API key (from <b>console.anthropic.com</b> › API keys). It is saved only in this folder on your Mac. ' +
+    'Each photo is sent to Anthropic and billed to your API account.',
+    'sk-ant-…', '', 'Save key', async key => {
+      try { await api('/api/claude_key', {key}); await loadStatus(); if (thenOn) setAI('claude'); toast('Claude is connected.', 'good'); }
+      catch (e) { toast(e.message, 'err'); }
+    }, true);
+}
+function setAI(mode) {
+  if (mode === 'claude' && !(STATUS.claude && STATUS.claude.key)) return askClaudeKey(true);
+  if (mode === 'local' && !(STATUS.local && STATUS.local.running && STATUS.local.installed)) return localHelp();
+  const was = aiMode;
+  aiMode = mode; try { localStorage.setItem('aoiAI', mode); } catch (e) {}
+  renderAI();
+  if (mode === 'local') api('/api/warmup', {ai: 'local'}).catch(() => {});
+  if (was === 'local' && mode !== 'local') {     // free the Mac's memory straight away
+    api('/api/unload', {}).catch(() => {});
+    toast('Free AI switched off: its memory is being released.', 'good');
+  }
+  const p = photos[cur], name = {local: 'Local AI', claude: 'Claude'}[mode];
+  if (name && p && p.result && !p.result.checks.includes(name)) queueAI(p);
+}
+function downloadReport() {
+  const p = photos[cur]; if (!p || !p.result) return;
+  const im = p.img, W = im.naturalWidth, H = im.naturalHeight, band = Math.round(W / 22);
+  const c = document.createElement('canvas'); c.width = W; c.height = H + band;
+  const g = c.getContext('2d'); g.drawImage(im, 0, band);
+  const lv = liveVerdict(p), vc = {PASS: '#16a34a', FAIL: '#dc2626', CHECK: '#d97706'}[lv.v];
+  g.fillStyle = vc; g.fillRect(0, 0, W, band);
+  g.fillStyle = '#fff'; g.font = `700 ${Math.round(band * 0.5)}px sans-serif`;
+  g.fillText(`${lv.v}  ·  ${p.name}  ·  ${lv.sub}`, band * 0.4, band * 0.68);
+  const lw = Math.max(3, W / 500), fs = Math.max(14, Math.round(W / 70));
+  items(p).filter(i => i.state !== 'ok').forEach((it, k) => {
+    const [x, y, w, h] = it.box, col = it.kind === 'added' ? COL.added : COL[it.state];
+    g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(x - lw * 2, y + band - lw * 2, w + lw * 4, h + lw * 4);
+    g.font = `600 ${fs}px sans-serif`; const t = `${k + 1} ${PRETTY(it.label)}`, tw = g.measureText(t).width;
+    g.fillStyle = col; g.fillRect(x - lw * 2, y + band - lw * 2 - fs * 1.5, tw + fs * 0.8, fs * 1.4);
+    g.fillStyle = '#fff'; g.fillText(t, x - lw * 2 + fs * 0.4, y + band - lw * 2 - fs * 0.45);
+  });
+  const a = document.createElement('a'); a.download = p.name.replace(/\.[^.]+$/, '') + '_report.jpg';
+  a.href = c.toDataURL('image/jpeg', 0.9); a.click();
+}
+let toastT;
+function toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show ' + (kind || ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = 'toast', 4500); }
+function openSettings(on) { $('#drawer').classList.toggle('open', on); $('#scrim').style.display = on ? 'block' : 'none'; }
+
+// ---------------- wiring ----------------
+$('#drop').onclick = () => $('#file').click();
+$('#file').onchange = e => { readFiles(e.target.files); e.target.value = ''; };
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); $('#dropHint').classList.add('over'); $('#dropHint').textContent = 'Drop to check these photos'; }));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); $('#dropHint').classList.remove('over'); $('#dropHint').textContent = 'or drag photos anywhere'; }));
+document.addEventListener('drop', e => readFiles(e.dataTransfer.files));
+$('#camBtn').onclick = () => stream ? stopCamera() : startCamera();
+$('#camSel').onchange = () => { if (stream) { stopCamera(); startCamera(); } };
+$('#capture').onclick = capture; $('#camStop').onclick = stopCamera;
+$('#fit').onclick = () => { fit(); draw(); };
+$('#zin').onclick = () => { const c = $('#view'); zoomAt(1.4, c.clientWidth / 2, c.clientHeight / 2); };
+$('#zout').onclick = () => { const c = $('#view'); zoomAt(1 / 1.4, c.clientWidth / 2, c.clientHeight / 2); };
+$('#tBoxes').onchange = e => { showBoxes = e.target.checked; draw(); };
+$('#tRows').onchange = e => { showRows = e.target.checked; draw(); };
+$('#tDraw').onclick = () => toggleDraw();
+function toggleDraw() { drawMode = !drawMode; $('#tDraw').classList.toggle('on', drawMode); $('#view').classList.toggle('draw', drawMode); if (drawMode && viewMode !== 'photo') setViewMode('photo'); }
+$('#reanalyse').onclick = () => { const p = photos[cur]; if (p) { p.result = null; renderPanel(); draw(); enqueue(p); } };
+document.querySelectorAll('#sens button').forEach(b => b.onclick = () => {
+  sensitivity = b.dataset.v; document.querySelectorAll('#sens button').forEach(x => x.classList.toggle('on', x === b));
+  const p = photos[cur]; if (p && p.result) { p.result = null; renderPanel(); draw(); enqueue(p); }
+});
+$('#board').onchange = () => { const p = photos[cur]; if (p && p.result) { p.result = null; renderPanel(); draw(); enqueue(p); } };
+document.querySelectorAll('#viewTabs button').forEach(b => b.onclick = () => setViewMode(b.dataset.v));
+$('#clearAll').onclick = clearAll;
+$('#saveLabels').onclick = saveLabels; $('#saveRef').onclick = askReference; $('#report').onclick = downloadReport;
+$('#mCancel').onclick = closeModal; $('#mOk').onclick = modalSubmit;
+$('#mInput').onkeydown = e => { if (e.key === 'Enter') modalSubmit(); if (e.key === 'Escape') closeModal(); };
+document.querySelectorAll('#aiSeg button').forEach(b => b.onclick = () => setAI(b.dataset.v));
+$('#openSettings').onclick = () => openSettings(true);
+$('#closeSettings').onclick = () => openSettings(false);
+$('#scrim').onclick = () => openSettings(false);
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea') || $('#modal').style.display === 'flex') return;
+  if (e.key === 'Escape' && $('#drawer').classList.contains('open')) return openSettings(false);
+  const p = photos[cur], its = items(p), it = its.find(i => i.id === selected);
+  if (e.code === 'Space' && stream) { e.preventDefault(); capture(); }
+  else if (e.key === 'ArrowRight') select(cur + 1);
+  else if (e.key === 'ArrowLeft') select(cur - 1);
+  else if (e.key === 'f' || e.key === 'F') { fit(); draw(); }
+  else if (e.key === 'd' || e.key === 'D') toggleDraw();
+  else if ((e.key === 'y' || e.key === 'Y') && it && it.kind === 'found') review(it, 'defect');
+  else if ((e.key === 'n' || e.key === 'N') && it && it.kind === 'found') review(it, 'ok');
+  else if (e.key === 'Tab' && its.length) { e.preventDefault(); const k = its.findIndex(i => i.id === selected); focusItem(its[(k + (e.shiftKey ? its.length - 1 : 1)) % its.length]); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && it && it.kind === 'added') { p.added.splice(+String(it.id).slice(1), 1); selected = null; renderPanel(); renderThumbs(); draw(); }
+  else if (e.key === 'Escape') { selected = null; if (drawMode) toggleDraw(); renderPanel(); draw(); }
+});
+navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', listCameras);
+loadStatus().then(() => { if (aiMode === 'local') api('/api/warmup', {ai: 'local'}).catch(() => {}); })
+  .catch(e => toast('Cannot reach the PCB Inspector server: ' + e.message, 'err'));
+listCameras();
+draw();
+</script>
+</body>
+</html>
