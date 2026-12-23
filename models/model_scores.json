@@ -1,42 +1,42 @@
 {
  "source": "test",
- "time": "2026-12-18T10:53:19",
- "model_time": 1797523518.901072,
+ "time": "2026-12-22T22:51:22",
+ "model_time": 1797960058.7248118,
  "imgsz": 960,
- "images": 139,
- "precision": 0.6688,
- "recall": 0.6924,
- "map50": 0.6642,
+ "images": 128,
+ "precision": 0.5966,
+ "recall": 0.6407,
+ "map50": 0.6052,
  "per_class": {
   "solder_bridge": {
-   "precision": 0.4279,
-   "recall": 0.2,
-   "map50": 0.212,
+   "precision": 0.5145,
+   "recall": 0.68,
+   "map50": 0.5138,
    "boxes": 50
   },
   "insufficient_solder": {
-   "precision": 0.7797,
-   "recall": 0.8462,
-   "map50": 0.7753,
-   "boxes": 52
+   "precision": 0.5276,
+   "recall": 0.5213,
+   "map50": 0.4687,
+   "boxes": 75
   },
   "excess_solder": {
-   "precision": 0.6317,
-   "recall": 0.8,
-   "map50": 0.802,
-   "boxes": 15
+   "precision": 0.5613,
+   "recall": 0.7143,
+   "map50": 0.6866,
+   "boxes": 14
   },
   "missing_component": {
-   "precision": 0.6449,
-   "recall": 0.7719,
-   "map50": 0.6791,
-   "boxes": 57
+   "precision": 0.5852,
+   "recall": 0.4545,
+   "map50": 0.472,
+   "boxes": 55
   },
   "component_shift": {
-   "precision": 0.8598,
-   "recall": 0.8438,
-   "map50": 0.8528,
-   "boxes": 32
+   "precision": 0.7942,
+   "recall": 0.8333,
+   "map50": 0.8848,
+   "boxes": 30
   }
  }
 }

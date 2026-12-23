@@ -19,6 +19,7 @@ import datetime as dt
 import errno
 import json
 import re
+import subprocess
 import sys
 import threading
 import urllib.request
@@ -188,6 +189,19 @@ def warm_up():
         print(f"  the model did not load: {e}")
 
 
+def refresh_scores():
+    """After a new training, rebuild data.js so the home page shows the new model's results."""
+    try:
+        new = json.loads((ROOT / "models" / "model_scores.json").read_text())
+        old = json.loads((HERE / "data.js").read_text().split("window.PROJECT = ", 1)[1].rstrip().rstrip(";"))["scores"]
+        if new != old:
+            print("  new training found: updating the results on the home page...")
+            ok = subprocess.run([sys.executable, str(HERE / "build_data.py")], stdout=subprocess.DEVNULL).returncode == 0
+            print("  results updated, reload the page" if ok else "  the results could not be updated")
+    except (OSError, ValueError, KeyError, IndexError) as e:
+        print(f"  the results could not be updated: {e}")
+
+
 def main():
     ap = argparse.ArgumentParser(description="PCB Inspector website (opens in your browser)")
     ap.add_argument("--port", type=int, default=core.PORT)
@@ -215,7 +229,7 @@ def main():
     if saved:
         print(f"  labels backed up to {saved.relative_to(ROOT)}")
     print(f"  change history: {core.history_info()['entries']} entries")
-    threading.Thread(target=warm_up, daemon=True).start()
+    threading.Thread(target=lambda: (warm_up(), refresh_scores()), daemon=True).start()
     if not a.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

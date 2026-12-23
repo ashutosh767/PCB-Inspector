@@ -105,7 +105,7 @@ if (board) {
     key = k; for (const n in btn) btn[n].setAttribute("aria-pressed", n === k); $("#what").textContent = K[k][2];
     const s = S.per_class[k], n = D.data.boxes[k] || 0;
     $("#stat").textContent = s ? `${num(n)} labelled examples so far. In the last test the model found ${Math.round(s.recall * s.boxes)} of ${s.boxes}.` :
-      k === "lifted_lead" ? "The last training had only four examples, too few to learn from." : "No labelled photos yet, so the model can’t find this one.";
+      "No labelled photos yet, so the model can’t find this one.";
     clearTimeout(timer); if (calm) state(true); else { state(false); timer = setTimeout(() => state(true), 750); }
   }
   $("#good").onclick = () => { clearTimeout(timer); state(false); }; $("#bad").onclick = () => { clearTimeout(timer); state(true); };
@@ -133,8 +133,8 @@ if (board) {
 
 // ---------- results ----------
 {
-  const cls = Object.entries(S.per_class), sorted = [...cls].sort((a, b) => b[1].recall - a[1].recall), worst = sorted.at(-1), ok = sorted.slice(0, -1);
-  $("#rhead").textContent = `Strong on ${["zero", "one", "two", "three", "four", "five", "six"][ok.length]} defects, weak on ${NAME[worst[0]].toLowerCase()}s`;
+  const cls = Object.entries(S.per_class), sorted = [...cls].sort((a, b) => b[1].recall - a[1].recall), worst = sorted.at(-1);
+  $("#rhead").textContent = `Finds “${NAME[sorted[0][0]].toLowerCase()}” best, “${NAME[worst[0]].toLowerCase()}” least`;
   $("#rsub").textContent = `Measured on ${S.images} photos kept out of training. Averaged over the ${cls.length} defect types, the model found ${pc(S.recall)} of defects, and ${pc(S.precision)} of its boxes were right.`;
   const EXP = { recall: "Of the defects in the test photos, how many the model found.", precision: "Of the boxes the model drew, how many were real defects.", map50: "The standard overall score for finding and placing boxes. 100% is perfect." };
   const rows = sorted.map(([k, v]) => { const d = el("div", "bar"), a = el("span", "", NAME[k]), b = el("span"), i = el("i"), s = el("small"); i.style.setProperty("--v", "0%"); d.append(a, b, i, s); if (k === worst[0]) d.classList.add("low"); $("#bars").append(d); return { k, v, b, i, s }; });
@@ -142,6 +142,7 @@ if (board) {
   document.querySelectorAll("#metric button").forEach(b => b.onclick = () => set(b.dataset.k)); set("recall"); rows.forEach(r => r.i.style.setProperty("--v", "0%")); onSee($("#bars"), () => set("recall"));
 
   const A = D.app; $("#appnote").textContent = `These scores are for photos at ${S.imgsz} px, the size it was trained on. The app ${A.imgsz === S.imgsz ? "checks at the same size" : `currently checks at ${A.imgsz} px`} and reports only what it is at least ${pc(A.conf)} sure of. At those settings it found ${A.test.found} of the ${A.test.total} test defects.`;
+  $("#cnote").textContent = `mAP50 on ${D.split.val} validation photos after each of the ${D.curve.length} rounds.`;
   const svg = $("#curve"), C = D.curve, best = C.indexOf(Math.max(...C)); let at = best; const say = i => $("#cread").textContent = `Round ${i + 1}: ${(C[i] * 100).toFixed(1)}%${i === best ? ", the best round" : ""}`;
   svg.setAttribute("aria-label", `Line chart. mAP50 rises from ${pc(C[0])} in round 1 to its best, ${pc(C[best])}, in round ${best + 1}.`);
   const draw = () => {
